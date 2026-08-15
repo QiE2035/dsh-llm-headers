@@ -86,7 +86,7 @@ pnpm build       # tsdown 产出 lib/（ESM + 类型声明）
 
 ```sh
 node e2e/echo-server.mjs            # 终端 A：启动并逐请求打印 URL 与 user-agent
-pnpm dsh --profile headless --patch E:/absolute/path/llm-headers/e2e/overlay.yml "Reply ok"
+pnpx @deepseek-ai/dsh --profile headless --patch E:/absolute/path/llm-headers/e2e/overlay.yml "Reply ok"  # 终端 B：发布版 CLI，启动比源码 pnpm dsh 更快
 ```
 
 服务器终端应打印来自该任务请求的 `user-agent: <overlay 里配置的值>`。**验证完成后务必还原 settings.yaml**；新 profile 与 `./.sessions` 等产物按需清理。

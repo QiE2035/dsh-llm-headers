@@ -40,3 +40,4 @@ e2e/                  echo-server.mjs + overlay.yml 冒烟（需真实 profile �
 - `headers` 为空时保持惰性：请求 init 对象原样透传（测试 `toBe(init)` 断言同一引用）；不要为此路径引入任何拷贝。
 - e2e 冒烟临时改写 `$DSH_HOME/settings.yaml` 中当前 provider 的 `baseURL` 指向 echo 服务器，验证后必须还原；overlay 中 Windows 绝对路径必须写成 `file:///E:/...`（裸 `E:/` 会被解析为不支持协议）。
 - 客户端通道在 Host 启动早期可能尚未就绪：卡片加载走 `controller.load()` 重试循环（5 次），新增读取逻辑应复用该状态机而非自行重试。
+- 启动宿主时优先用 `pnpx @deepseek-ai/dsh`（发布包，构建好的产物；headless 任务、`web` 别名均适用），不要 `pnpm dsh` 从源码启动——后者要编译/加载整个 monorepo，明显更慢。
