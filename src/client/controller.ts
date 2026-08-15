@@ -1,11 +1,14 @@
 /**
- * The card's server snapshot: reads the `llm-headers` namespace through the
- * settings wire and writes the user's draft with one revision-fenced mutate.
- * The card owns no persistence: every write goes through the Host document,
- * so the same change arrives at the plugin's `installSettingsSection` hook.
+ * The card's server snapshot: reads and writes the `llm-headers` namespace
+ * through the plugin's own RPC channel instead of the settings wire, because
+ * `settings.describe` only serves namespaces on apiproxy's explicit allowlist
+ * and an out-of-tree plugin's namespace can never be listed there. The card
+ * owns no persistence: every write goes through the Host's settings provider
+ * (`settings.replace` in the channel handler), so the same change arrives at
+ * the plugin's `installSettingsSection` hook and the fetch wrapper.
  */
 
-import type { NamespaceView, SettingsWire } from './settings-wire.ts'
+import { loadSection, saveSection } from './headers-wire.ts'
 
 /** The subset of the namespace section this card edits. */
 export interface ServerConfig {
@@ -15,40 +18,28 @@ export interface ServerConfig {
 
 /** The card's read state, published to the renderer. */
 export interface CardSnapshot {
-  /** False while the namespace is not served to this client; the card renders nothing. */
+  /** False while the channel is not served to this client; the card renders nothing. */
   available: boolean
-  /** Whether the Host document accepts writes. */
-  writable: boolean
-  /** The last accepted resolved section; undefined before the first load. */
+  /** The last accepted resolved section; undefined before the first load, or when the channel refused. */
   value: ServerConfig | undefined
-  /** Namespace revision fencing the next write. */
-  revision: number | undefined
   /** Whether a save is crossing the wire. */
   saving: boolean
   /** Whether the last save was rejected; cleared by the next edit or save. */
   failed: boolean
-  /** Persist a new section value with the latest known revision. */
+  /** Persist a new section value. */
   save: (next: ServerConfig) => Promise<boolean>
 }
-
-/** The plugin's namespace on the Host settings document. */
-export const SETTINGS_NS = 'llm-headers'
 
 export class LlmHeadersController {
   private readonly listeners = new Set<() => void>()
   private attempts = 0
   private snapshot: CardSnapshot = {
     available: false,
-    writable: false,
     value: undefined,
-    revision: undefined,
     saving: false,
     failed: false,
     save: (next) => this.save(next),
   }
-
-  /** @param api - the settings wire face from the connection. */
-  constructor(private readonly api: SettingsWire) {}
 
   /** @returns the current snapshot; stable until the next change. */
   getSnapshot(): CardSnapshot {
@@ -64,44 +55,32 @@ export class LlmHeadersController {
   /** Refresh the server snapshot. @returns settlement once the read settled. */
   async load(): Promise<void> {
     this.attempts += 1
-    const response = await this.api.describe({})
-    if (!response.result.ok) {
-      this.publish({ available: false, writable: false, value: undefined, revision: undefined })
-      return
+    try {
+      const response = await loadSection()
+      if (!response.ok) {
+        this.publish({ available: false, value: undefined })
+        return
+      }
+      this.publish({ available: true, value: normalize(response.value.value) })
+    } catch {
+      // Transport failure before the channel answers: the channel is not
+      // served yet (Host still boots the plugin) — keep unavailable so the
+      // caller's retry loop picks the channel up once it is.
+      this.publish({ available: false, value: undefined })
     }
-    const { namespaces, writable } = response.result.value
-    const view: NamespaceView | undefined = namespaces.find((candidate) => candidate.ns === SETTINGS_NS)
-    if (view === undefined) {
-      this.publish({ available: false, writable, value: undefined, revision: undefined })
-      return
-    }
-    this.publish({
-      available: true,
-      writable,
-      value: normalize(valueOf(view)),
-      revision: view.revision,
-    })
   }
 
   /**
-   * Persist a new section value with the latest known revision.
+   * Persist a new section value through the channel.
    * @param next - the section the user's draft became.
    * @returns whether the Host accepted the write.
    */
   async save(next: ServerConfig): Promise<boolean> {
-    const revision = this.snapshot.revision
     this.snapshot = { ...this.snapshot, saving: true }
     this.notify()
     try {
-      const response = await this.api.mutate({
-        ns: SETTINGS_NS,
-        ops: [
-          { op: 'set', path: ['headers'], value: next.headers },
-          { op: 'set', path: ['urlPatterns'], value: next.urlPatterns },
-        ],
-        ...revision === undefined ? {} : { expectedRevision: revision },
-      })
-      const accepted = response.result.ok
+      const response = await saveSection(next)
+      const accepted = response.ok
       this.publish({ ...this.snapshot, saving: false, failed: !accepted, value: accepted ? next : this.snapshot.value })
       return accepted
     } catch {
@@ -123,11 +102,6 @@ export class LlmHeadersController {
   attemptsExhausted(): boolean {
     return this.attempts >= 5
   }
-}
-
-/** Read the user-overridden section from a view: the raw user section is the value this card edits. */
-function valueOf(view: NamespaceView): unknown {
-  return view.user ?? view.value
 }
 
 /** Narrow an arbitrary section into the shape this card edits, tolerating absent fields. */

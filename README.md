@@ -55,11 +55,9 @@ dsh plugin --profile <name> add /path/to/llm-headers
 2. 「插件」→「插件配置」应看到本插件的 **LLM 请求头**卡片（服务端注册已就绪）；
 3. 填写 `headers` 与 `urlPatterns` 保存，写入 user-settings 文档并实时生效（`applies: live`）。
 
-> 已知问题：某些部署下浏览器 settings 的 `describe` 面可能不会立即返回外部插件命名空间（内置的 `agent-default-model` 同样存在此现象，属框架行为而非本插件缺陷），卡片会显示「该命名空间当前不可用」。**此时配置不受影响**：直接在 `$DSH_HOME/settings.yaml` 写 `llm-headers:` 一节（或 UI 里「打开配置文件」）即可，热重载将实时应用到下一个 provider 请求。替换宿主版本时此限制可能被框架修复。
-
 UI 保存的值优先级高于 cordis.yml 中的 `config`（作为 base 层）。
 
-### 通过 settings.yaml 配置（推荐兜底）
+### 通过 settings.yaml 配置（备用）
 
 ```yaml
 llm-headers:

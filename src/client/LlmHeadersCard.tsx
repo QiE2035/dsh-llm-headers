@@ -62,7 +62,9 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
     )
   }
 
-  const disabled = !snapshot.writable || snapshot.saving
+  // The channel owns no writable concept: a save is accepted unless the
+  // Host's settings provider rejects it, which the response reports.
+  const disabled = snapshot.saving
 
   const patchHeader = (index: number, field: 'name' | 'value', text: string) => {
     setDraft((previous) => {

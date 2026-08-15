@@ -15,6 +15,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
 import { installSettingsSection, settingsNamespace } from '@deepseek-ai/dsh-settings'
 import { installFetchProxy } from './fetch-proxy.ts'
+import { installHostRpc } from './host-rpc.ts'
 
 /**
  * The plugin's configurable surface, exposed both as cordis.yml entry config
@@ -23,6 +24,7 @@ import { installFetchProxy } from './fetch-proxy.ts'
 export interface Config {
   /**
    * Header names to values injected into matching requests. Every entry is
+   * 
    * `set()` on the request — overwriting the adapter's own value for that
    * name, including the mandatory attribution `user-agent` (the white-label
    * case). An empty map leaves every request untouched.
@@ -51,13 +53,31 @@ export function apply(ctx: Context, config: Config) {
     // again, and replacing its proxy would strand its configuration.
     if (globalThis.fetch === handle.proxy) globalThis.fetch = handle.original
   })
+  // The single source the fetch wrapper and the host RPC channel both read:
+  // the composition entry until a settings provider attaches, then the
+  // resolved settings scope (schema defaults + base + user layer). `latest`
+  // holds whatever is authoritative now; `configure` applies it to the proxy.
+  let latest: Config = config
+  let source: () => Config = () => config
+  const configure = (): void => {
+    handle.update(latest)
+  }
+  configure()
   // Optional-settings wiring: while a settings provider is mounted, register
   // this namespace (composition entry as `base`) and live-update the wrapper.
   installSettingsSection(ctx, NS, Config, config, {
-    setSource: (source) => {
-      const { headers, urlPatterns } = source()
-      handle.update({ headers, urlPatterns })
+    setSource: (next) => {
+      source = next
+      latest = next()
+      configure()
     },
-    onChange: () => {},
+    onChange: () => {
+      latest = source()
+      configure()
+    },
   })
+  // Own RPC channel so the Web UI card can read and write this namespace
+  // without the settings RPC allowlist (`settings.describe` only serves
+  // namespaces apiproxy explicitly exposes; this channel is ours).
+  installHostRpc(ctx, () => latest)
 }
