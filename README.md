@@ -59,7 +59,7 @@ UI 保存的值写入 user-settings 文档（`$DSH_HOME/settings.yaml` 的 `llm-
 
 ## 开发
 
-`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 使用已发布的 npm 版本；`@deepseek-ai/dsh-settings` 以 `file:` 协议引用本地仓库包（registry 上的 `0.0.1-rc.1` 缺少 `installSettingsSection`，与本插件要求不符），安装前请确保该路径存在。
+依赖全部来自 npm registry（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@deepseek-ai/dsh-settings` 及构建工具），克隆后直接安装即可；其余 `@deepseek-ai/*` 包（宿主侧的适配器、settings provider 等）由 DeepSeek Harness 安装提供，本插件不直接依赖。
 
 ```sh
 pnpm install
