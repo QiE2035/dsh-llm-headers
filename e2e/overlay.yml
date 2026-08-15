@@ -1,0 +1,12 @@
+# e2e overlay: load the built plugin with a custom user-agent, pointed at the
+# local echo server. The active provider on this machine is `llm-pi-ai`
+# (opencode route, wired through $DSH_HOME/settings.yaml), so the e2e flow
+# temporarily points that provider's baseURL at the echo server and restores
+# the file afterwards. Windows absolute paths must be file:// URLs (a bare
+# `E:/...` parses as an unsupported protocol).
+- insert:
+    - id: llm-headers
+      name: file:///E:/Projects/Code/JavaScript/llm-headers/lib/index.js
+      config:
+        headers:
+          user-agent: opencode/1.0

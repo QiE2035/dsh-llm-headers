@@ -1,0 +1,5 @@
+# Bundle patch layer: insert the plugin row so profiles listing this bundle
+# load it with the schema defaults (no custom headers) out of the box.
+- insert:
+    - id: llm-headers
+      name: dsh-llm-headers
