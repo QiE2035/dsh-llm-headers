@@ -74,12 +74,19 @@ llm-headers:
 依赖全部来自 npm registry（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@deepseek-ai/dsh-settings` 及构建工具），克隆后直接安装即可；其余 `@deepseek-ai/*` 包（宿主侧的适配器、settings provider 等）由 DeepSeek Harness 安装提供，本插件不直接依赖。
 
 ```sh
-pnpm install
-pnpm typecheck   # tsc --noEmit
-pnpm test        # vitest：fetch 代理行为矩阵 + 客户端逻辑/RPC/集成
-pnpm build       # tsdown 产出 lib/（ESM + 类型声明）
-pnpm test:e2e    # 自动化冒烟（需 DEEPSEEK_API_KEY，见下文）
+pnpm install         # 同时安装 lefthook pre-commit 钩子（lint + 空白检查）
+pnpm typecheck       # tsc --noEmit
+pnpm test            # vitest：fetch 代理行为矩阵 + 客户端逻辑/RPC/集成
+pnpm test:coverage   # v8 覆盖率门禁：src 逐文件 100%，CI 以此为准
+pnpm lint            # oxlint + stylistic/sonarjs，规则集与 deepseek-harness 一致（无分号、单引号）
+pnpm lint:fix        # 全仓自动修复
+pnpm duplication     # jscpd 重复检测
+pnpm hygiene         # build + knip + publint 发布前检查
+pnpm build           # tsdown 产出 lib/（ESM + 类型声明）
+pnpm test:e2e        # 自动化冒烟（需 DEEPSEEK_API_KEY，见下文）
 ```
+
+门禁与代码风格（含 pre-commit 钩子）与宿主 [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) 对齐；提交需通过 `pnpm lint && pnpm test:coverage && pnpm duplication && pnpm hygiene`。
 
 ### 端到端冒烟（`e2e/`）
 
