@@ -23,7 +23,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "build": "node scripts/clean-lib.mjs && tsdown && tsdown -c tsdown.client.config.ts"
+    "test:e2e": "node e2e/smoke.mjs",
+    "build": "node scripts/clean-lib.mjs && tsdown && tsdown -c tsdown.client.config.ts",
+    "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
