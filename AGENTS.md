@@ -14,7 +14,7 @@ pnpm test:coverage  # CI 覆盖率门禁：v8 对 src 逐文件 100%（阈值、
 pnpm lint         # oxlint + @stylistic/eslint-plugin + sonarjs，规则集与 deepseek-harness 一致（无分号、单引号、2 空格、max-len 140）
 pnpm lint:fix     # 全仓自动修复；pre-commit 钩子用 .oxlintrc.staged.json 只修暂存文件
 pnpm duplication  # jscpd 重复检测（.jscpd.json，minTokens 60 / mild）
-pnpm hygiene      # knip + publint 发布前检查；publint 只以 error 失败（./client 的 CJS/ESM 形态 warning 与宿主同类包一致，接受）
+pnpm hygiene      # build 后 knip + publint 发布前检查；publint 只以 error 失败（./client 的 CJS/ESM 形态 warning 与宿主同类包一致，接受）
 pnpm build        # scripts/clean-lib.mjs 清 lib/，tsdown 产出 node ESM，再 tsdown -c tsdown.client.config.ts 产出 browser 闭包工厂
 ```
 

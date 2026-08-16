@@ -34,9 +34,9 @@
     "duplication": "jscpd --config .jscpd.json src",
     "knip": "knip",
     "publint": "publint",
-    "hygiene": "pnpm run knip && pnpm run publint",
+    "hygiene": "pnpm run build && pnpm run knip && pnpm run publint",
     "build": "node scripts/clean-lib.mjs && tsdown && tsdown -c tsdown.client.config.ts",
-    "prepublishOnly": "pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm hygiene && pnpm duplication && pnpm build",
+    "prepublishOnly": "pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm duplication && pnpm hygiene",
     "postinstall": "lefthook install"
   },
   "peerDependencies": {
