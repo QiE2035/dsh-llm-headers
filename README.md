@@ -76,8 +76,9 @@ llm-headers:
 ```sh
 pnpm install
 pnpm typecheck   # tsc --noEmit
-pnpm test        # vitest：fetch 代理行为矩阵
+pnpm test        # vitest：fetch 代理行为矩阵 + 客户端逻辑/RPC/集成
 pnpm build       # tsdown 产出 lib/（ESM + 类型声明）
+pnpm test:e2e    # 自动化冒烟（需 DEEPSEEK_API_KEY，见下文）
 ```
 
 ### 端到端冒烟（`e2e/`）
@@ -91,8 +92,13 @@ pnpx @deepseek-ai/dsh --profile headless --patch E:/absolute/path/llm-headers/e2
 
 服务器终端应打印来自该任务请求的 `user-agent: <overlay 里配置的值>`。**验证完成后务必还原 settings.yaml**；新 profile 与 `./.sessions` 等产物按需清理。
 
+上述流程已脚本化为 `e2e/smoke.mjs`（`pnpm test:e2e`）：自动备份并改写 settings.yaml、启动 echo、跑一个 headless 任务、断言收到配置的 user-agent，最后无论成败都还原并清理。需要 `DEEPSEEK_API_KEY`；可用 `DSH_HOME` / `PROFILE` / `PROVIDER_SECTION` / `ECHO_PORT` / `PLUGIN_FILE` 覆盖默认值（见脚本头部注释）。
+
 ## 说明与限制
 
 - `user-agent` 覆盖即部署者白标替换：仓库的强制 attribution 决策（`dsh-llm/src/attribution.ts`）本身不允许抑制归因，但允许通过 identity 替换为部署者品牌；本插件在 HTTP 层做等价替换，仅当你在 `headers` 中**显式**配置该头时才生效，未配置时 attribution 原样保留。
 - 多个插件同时包装 `fetch` 会互相覆盖；本插件在卸载时只在自己仍是当前包装器的情况下恢复原值，不破坏后续包装者。
 - 请求 URL 无法分类（如跨 realm 的 `Request` 实例）时原样透传。
+- `urlPatterns` 中的空字符串会被忽略，不会误匹配全部 URL（fetch 层派生时过滤出非空模式集合）。
+- Web 卡片保存携带最后一次读取的 revision（乐观并发）：配置在别处被修改时，保存会以冲突提示拒绝并自动刷新显示；「恢复默认」按钮清空用户层，回到 cordis.yml `config` 与 schema 默认值。
+- `./client` 入口（`lib/client.js`）是供宿主 Web 模块加载器消费的闭包工厂，不面向第三方，因此不发布类型声明；确需 TS 消费请自行声明。

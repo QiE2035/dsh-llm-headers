@@ -17,11 +17,11 @@ pnpm build        # scripts/clean-lib.mjs 清 lib/，tsdown 产出 node ESM，�
 
 ```
 src/index.ts          插件入口：Config schema、apply()、settings 段落与 RPC 通道装配；latest/source/configure 是 fetch wrapper 与 RPC 共读的唯一配置源
-src/fetch-proxy.ts    唯一行为核心：installFetchProxy 纯函数（无副作用、可单测）
-src/host-rpc.ts       /llm-headers RPC 通道（get/set），绕过 settings describe allowlist
-src/client/           Web 端：index.ts 入口、controller.ts 快照状态机、headers-wire.ts 信封调用、LlmHeadersCard.tsx、locales.ts
-test/                 vitest 行为矩阵；修改 fetch-proxy 必须同步测试
-e2e/                  echo-server.mjs + overlay.yml 冒烟（需真实 profile 与 DEEPSEEK_API_KEY，流程见 README）
+src/fetch-proxy.ts    唯一行为核心：installFetchProxy 纯函数（无副作用、可单测）；模式与 header 条目在 update() 时派生缓存，空模式会被过滤
+src/host-rpc.ts       /llm-headers RPC 通道（get/set + revision 乐观并发），绕过 settings describe allowlist；NS 命名空间常量唯一来源
+src/client/           Web 端：index.ts 入口、controller.ts 快照状态机、headers-wire.ts 信封调用、draft.ts 草稿纯函数、LlmHeadersCard.tsx、locales.ts
+test/                 vitest 行为矩阵 + 集成：fetch-proxy / client-logic / host-rpc / apply（harness.ts 提供假服务）；修改任何行为必须同步测试
+e2e/                  echo-server.mjs、overlay.yml、smoke.mjs 自动化冒烟（需真实 profile 与 DEEPSEEK_API_KEY，流程见 README）
 ```
 
 ## 约定
