@@ -71,7 +71,8 @@ export function apply(ctx: ClientCtx) {
   }, LlmHeadersCard))
 
   ctx.effect(() => () => {
-    // The controller is stateless beyond its snapshot readers; unloading the
-    // card's slot contribution is all this plugin owns here.
+    // Unload the boot retry loop with the fiber; a reload must not leave the
+    // old controller polling a channel whose Host-side registration is gone.
+    window.clearInterval(retry)
   })
 }
