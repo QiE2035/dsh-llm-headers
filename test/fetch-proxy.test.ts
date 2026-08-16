@@ -62,6 +62,22 @@ describe('installFetchProxy', () => {
     expect(headersOf(original.mock.calls[1]![1]).get('x-extra')).toBe('two')
   })
 
+  it('classifies a URL-instance input by its href', async () => {
+    const original = stubFetch()
+    const { proxy } = installFetchProxy(original, DEFAULT_OPTIONS)
+    await proxy(new URL('https://gateway.example/chat/completions'), { headers: { authorization: 'Bearer key' } })
+    expect(original).toHaveBeenCalledTimes(1)
+    expect(headersOf(original.mock.calls[0]![1]).get('user-agent')).toBe('opencode/1.0')
+  })
+
+  it('classifies a same-realm Request input by its url', async () => {
+    const original = stubFetch()
+    const { proxy } = installFetchProxy(original, DEFAULT_OPTIONS)
+    await proxy(new Request('https://gateway.example/chat/completions'), { headers: { authorization: 'Bearer key' } })
+    expect(original).toHaveBeenCalledTimes(1)
+    expect(headersOf(original.mock.calls[0]![1]).get('user-agent')).toBe('opencode/1.0')
+  })
+
   it('rewrites a Request input by its own URL, preserving its own headers', async () => {
     const original = stubFetch()
     const { proxy } = installFetchProxy(original, DEFAULT_OPTIONS)
@@ -108,6 +124,18 @@ describe('installFetchProxy', () => {
     const init = { headers: { authorization: 'Bearer key' } }
     await proxy('https://gateway.example/chat/completions', init)
     // No patterns means no match: untouched, and no `.some` of undefined throw.
+    expect(original.mock.calls[0]![1]).toBe(init)
+  })
+
+  it('tolerates a configuration missing headers through update', async () => {
+    const original = stubFetch()
+    const { proxy, update } = installFetchProxy(original, DEFAULT_OPTIONS)
+    // The type requires headers; the defensive runtime path is exercised
+    // against a config that omits it (a direct caller or a bare settings layer).
+    update({ urlPatterns: ['/chat/completions'] } as unknown as FetchProxyOptions)
+    const init = { headers: { authorization: 'Bearer key' } }
+    await proxy('https://gateway.example/chat/completions', init)
+    // No headers means nothing to inject: the init passes through untouched.
     expect(original.mock.calls[0]![1]).toBe(init)
   })
 

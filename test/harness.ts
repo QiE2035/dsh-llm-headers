@@ -25,7 +25,7 @@ export function createFakeContext(services: Record<string, unknown>): FakeContex
     fiber: { state: 0 },
     _disposers: [] as Array<() => void>,
     inject(names: readonly string[], callback: (sctx: FakeContext) => void) {
-      if (names.every((name) => services[name] !== undefined)) callback(ctx)
+      if (names.every(name => services[name] !== undefined)) callback(ctx)
     },
     effect(callback: () => () => void) {
       ctx._disposers.push(callback())
@@ -40,7 +40,6 @@ export function createFakeConnection() {
   const state: {
     channel: string | undefined
     authority: unknown
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     handler: ((endpoint: string, payload: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined
   } = {
     channel: undefined,
@@ -79,6 +78,9 @@ export function createFakeSettings(base: ConfigType | undefined) {
   let rejectNext: Error | null = null
 
   function resolve(): ConfigType {
+    // Intentional: unwrap the resolved config's own fields into a plain object
+    // before merging the user layer.
+    // oxlint-disable-next-line typescript/no-misused-spread
     return Config({ ...(base ?? {}), ...user } as unknown as ConfigType)
   }
 

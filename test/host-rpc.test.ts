@@ -18,7 +18,7 @@ async function channelWith(read: () => ConfigType, base: ConfigType) {
   const ctx = createFakeContext({ settings, connection: connection.connection })
   installHostRpc(ctx as unknown as Context, read)
   await flush()
-  return { settings, connection, handler: connection.state.handler! }
+  return { settings, connection, handler: connection.state.handler!, ctx }
 }
 
 describe('installHostRpc channel', () => {
@@ -40,7 +40,7 @@ describe('installHostRpc channel', () => {
   it('sets the section with the caller revision and reports the fresh revision', async () => {
     const { handler, settings } = await channelWith(() => {
       const doc = settings.describe()[0]!
-      return doc.value as ConfigType
+      return doc.value
     }, ENTRY)
     const result = await handler('set', {
       section: { headers: { 'user-agent': 'v2' }, urlPatterns: ['/chat/completions'] },
@@ -69,10 +69,29 @@ describe('installHostRpc channel', () => {
       ok: false,
       error: { code: 'bad-request' },
     })
+    await expect(handler('set', { section: [] })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'bad-request' },
+    })
     await expect(handler('set', null)).resolves.toMatchObject({
       ok: false,
       error: { code: 'bad-request' },
     })
+  })
+
+  it('reports no revision when the namespace is absent from describe', async () => {
+    const connection = createFakeConnection()
+    const ctx = createFakeContext({
+      settings: {
+        describe: () => [] as Array<{ ns: string; revision: number }>,
+        replace: async () => {},
+      },
+      connection: connection.connection,
+    })
+    installHostRpc(ctx as unknown as Context, () => ({ headers: {}, urlPatterns: [] }))
+    await flush()
+    const result = await connection.state.handler!('get', {})
+    expect(result).toEqual({ ok: true, value: { value: { headers: {}, urlPatterns: [] }, revision: undefined } })
   })
 
   it('maps a settings rejection to settings-rejected', async () => {
@@ -80,6 +99,13 @@ describe('installHostRpc channel', () => {
     settings.rejectNext(new TypeError('schema rejects this section'))
     const result = await handler('set', { section: { headers: { a: 'b' }, urlPatterns: ['/c'] } })
     expect(result).toMatchObject({ ok: false, error: { code: 'settings-rejected' } })
+  })
+
+  it('stringifies a non-Error settings rejection', async () => {
+    const { handler, settings } = await channelWith(() => ({ headers: {}, urlPatterns: [] }), ENTRY)
+    settings.rejectNext('schema rejects this section' as unknown as Error)
+    const result = await handler('set', { section: { headers: { a: 'b' }, urlPatterns: ['/c'] } })
+    expect(result).toMatchObject({ ok: false, error: { code: 'settings-rejected', message: 'schema rejects this section' } })
   })
 
   it('answers unknown endpoints with not-found', async () => {
@@ -93,7 +119,13 @@ describe('installHostRpc channel', () => {
     const ctx = createFakeContext({ settings })
     // Headless profiles have no connection service; the channel must no-op
     // rather than throw.
-    expect(() => installHostRpc(ctx as unknown as Context, () => ({ headers: {}, urlPatterns: [] }))).not.toThrow()
+    expect(() => { installHostRpc(ctx as unknown as Context, () => ({ headers: {}, urlPatterns: [] })) }).not.toThrow()
     await flush()
+  })
+
+  it('disposes the channel handler with the fiber', async () => {
+    const { connection, ctx } = await channelWith(() => ({ headers: {}, urlPatterns: [] }), ENTRY)
+    for (const dispose of ctx._disposers) dispose()
+    expect(connection.state.channel).toBe(RPC_CHANNEL)
   })
 })
