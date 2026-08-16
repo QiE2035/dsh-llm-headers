@@ -10,6 +10,11 @@
 pnpm install      # 依赖全部来自 npm registry，一次装齐（peer 包由宿主安装提供）
 pnpm typecheck    # tsc --noEmit（strict + noUncheckedIndexedAccess）
 pnpm test         # vitest node 环境，fetch 代理行为矩阵，无需 API key
+pnpm test:coverage  # CI 覆盖率门禁：v8 对 src 逐文件 100%（阈值、豁免语义与宿主一致；组件走 jsdom lane）
+pnpm lint         # oxlint + @stylistic/eslint-plugin + sonarjs，规则集与 deepseek-harness 一致（无分号、单引号、2 空格、max-len 140）
+pnpm lint:fix     # 全仓自动修复；pre-commit 钩子用 .oxlintrc.staged.json 只修暂存文件
+pnpm duplication  # jscpd 重复检测（.jscpd.json，minTokens 60 / mild）
+pnpm hygiene      # knip + publint 发布前检查；publint 只以 error 失败（./client 的 CJS/ESM 形态 warning 与宿主同类包一致，接受）
 pnpm build        # scripts/clean-lib.mjs 清 lib/，tsdown 产出 node ESM，再 tsdown -c tsdown.client.config.ts 产出 browser 闭包工厂
 ```
 
@@ -36,6 +41,7 @@ e2e/                  echo-server.mjs、overlay.yml、smoke.mjs 自动化冒烟�
 ## 陷阱
 
 - `lib/` 是构建产物（`scripts/clean-lib.mjs` 管理），不直接编辑；发布/冒烟形态加载 `lib/index.js`，源码改动后先 `pnpm build`。
+- `pnpm-lock.yaml` 纳入版本控制（与宿主一致，锁版本供应链）；`pnpm-workspace.yaml` 只声明 `allowBuilds`（esbuild/lefthook），新增带 install 脚本的依赖必须显式放行。
 - fetch 包装是栈式的：卸载时只在 `globalThis.fetch` 仍等于自己的 `proxy` 时才恢复 `original`，无条件恢复会切断后续包装者的配置。
 - `headers` 为空时保持惰性：请求 init 对象原样透传（测试 `toBe(init)` 断言同一引用）；不要为此路径引入任何拷贝。
 - e2e 冒烟临时改写 `$DSH_HOME/settings.yaml` 中当前 provider 的 `baseURL` 指向 echo 服务器，验证后必须还原；overlay 中 Windows 绝对路径必须写成 `file:///E:/...`（裸 `E:/` 会被解析为不支持协议）。

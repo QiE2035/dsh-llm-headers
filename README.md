@@ -42,10 +42,10 @@ dsh plugin --profile <name> add /path/to/llm-headers
       - /chat/completions
 ```
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `headers` | `Record<string, string>` | `{}` | 注入的请求头；同名覆盖，空表示不注入 |
-| `urlPatterns` | `string[]` | `['/chat/completions']` | URL 子串匹配规则，命中任一项即注入 |
+| 字段          | 类型                     | 默认                    | 说明                                 |
+| ------------- | ------------------------ | ----------------------- | ------------------------------------ |
+| `headers`     | `Record<string, string>` | `{}`                    | 注入的请求头；同名覆盖，空表示不注入 |
+| `urlPatterns` | `string[]`               | `['/chat/completions']` | URL 子串匹配规则，命中任一项即注入   |
 
 ### 通过 Web UI 配置
 
