@@ -46,10 +46,9 @@ interface ServerResponse {
  * @param payload - channel-owned request payload.
  * @returns the channel's result, or throws on transport failure.
  */
-export async function callHeadersRpc(endpoint: string, payload: unknown): Promise<WireResult<unknown>> {
-  const base = globalThis.location?.origin !== undefined && globalThis.location.origin !== 'null'
-    ? globalThis.location.origin
-    : 'http://dsh.internal'
+async function callHeadersRpc(endpoint: string, payload: unknown): Promise<WireResult<unknown>> {
+  const origin = browserOrigin()
+  const base = origin !== undefined && origin !== 'null' ? origin : 'http://dsh.internal'
   const rpcId = crypto.randomUUID()
   const response = await globalThis.fetch(new URL(`/llm-headers/${endpoint}`, base), {
     method: 'POST',
@@ -64,6 +63,11 @@ export async function callHeadersRpc(endpoint: string, payload: unknown): Promis
     throw new Error(`llm-headers RPC ${endpoint}: rpcId mismatch`)
   }
   return envelope.result
+}
+
+/** The enclosing page origin; undefined outside a browser (node test runners). */
+function browserOrigin(): string | undefined {
+  return (globalThis as { location?: { origin: string } }).location?.origin
 }
 
 /** Read the resolved section and its revision from the Host. */

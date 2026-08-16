@@ -19,7 +19,7 @@ export interface LlmHeadersCardProps {
 /** Hover tracker: lets inline styles reproduce a Host `:hover` rule. */
 function useHovered(): readonly [boolean, () => void, () => void] {
   const [hovered, setHovered] = useState(false)
-  return [hovered, () => setHovered(true), () => setHovered(false)]
+  return [hovered, () => { setHovered(true) }, () => { setHovered(false) }]
 }
 
 /**
@@ -66,7 +66,7 @@ function LinkButton({ children, disabled, onClick }: { children: ReactNode; disa
 
 /** Render the plugin card. */
 export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
-  const snapshot = useLlmHeadersCard((state) => state) as CardSnapshot
+  const snapshot = useLlmHeadersCard(state => state) as CardSnapshot
   const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [discardHovered, setDiscardHovered] = useState(false)
@@ -89,7 +89,7 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
   // that a later save would silently overwrite. `refresh` is controller-bound
   // and stable across snapshot replacements, so this fires on open changes only.
   useEffect(() => {
-    if (open) void snapshot.refresh?.()
+    if (open) void snapshot.refresh()
   }, [open, snapshot.refresh])
 
   if (!snapshot.available) {
@@ -116,27 +116,27 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
   }
 
   const removeHeader = (index: number) => {
-    setDraft((previous) => ({ ...previous, headers: previous.headers.filter((_, at) => at !== index) }))
+    setDraft(previous => ({ ...previous, headers: previous.headers.filter((_, at) => at !== index) }))
     setDirty(true)
   }
 
   const addHeader = () => {
-    setDraft((previous) => ({ ...previous, headers: [...previous.headers, { name: '', value: '' }] }))
+    setDraft(previous => ({ ...previous, headers: [...previous.headers, { name: '', value: '' }] }))
     setDirty(true)
   }
 
   const patchPattern = (index: number, text: string) => {
-    setDraft((previous) => ({ ...previous, urlPatterns: previous.urlPatterns.map((value, at) => at === index ? text : value) }))
+    setDraft(previous => ({ ...previous, urlPatterns: previous.urlPatterns.map((value, at) => at === index ? text : value) }))
     setDirty(true)
   }
 
   const removePattern = (index: number) => {
-    setDraft((previous) => ({ ...previous, urlPatterns: previous.urlPatterns.filter((_, at) => at !== index) }))
+    setDraft(previous => ({ ...previous, urlPatterns: previous.urlPatterns.filter((_, at) => at !== index) }))
     setDirty(true)
   }
 
   const addPattern = () => {
-    setDraft((previous) => ({ ...previous, urlPatterns: [...previous.urlPatterns, ''] }))
+    setDraft(previous => ({ ...previous, urlPatterns: [...previous.urlPatterns, ''] }))
     setDirty(true)
   }
 
@@ -166,10 +166,10 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
     <li
       style={cardChrome(open, hovered)}
       data-plugin-card="llm-headers"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={() => { setHovered(true) }}
+      onMouseLeave={() => { setHovered(false) }}
     >
-      <button type="button" style={headerStyle} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" style={headerStyle} aria-expanded={open} onClick={() => { setOpen(!open) }}>
         <span style={headTextStyle}>
           <strong style={nameStyle}>{t('title')}</strong>
           <span style={descriptionStyle}>{t('description')}</span>
@@ -191,16 +191,16 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
                 aria-label={t('headerName')}
                 value={row.name}
                 disabled={disabled}
-                onChange={(event) => patchHeader(index, 'name', event.target.value)}
+                onChange={(event) => { patchHeader(index, 'name', event.target.value) }}
               />
               <FocusedInput
                 placeholder={t('headerValue')}
                 aria-label={t('headerValue')}
                 value={row.value}
                 disabled={disabled}
-                onChange={(event) => patchHeader(index, 'value', event.target.value)}
+                onChange={(event) => { patchHeader(index, 'value', event.target.value) }}
               />
-              <LinkButton disabled={disabled} onClick={() => removeHeader(index)}>
+              <LinkButton disabled={disabled} onClick={() => { removeHeader(index) }}>
                 {t('removeRow')}
               </LinkButton>
             </div>
@@ -217,9 +217,9 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
                 placeholder={t('patternPlaceholder')}
                 value={value}
                 disabled={disabled}
-                onChange={(event) => patchPattern(index, event.target.value)}
+                onChange={(event) => { patchPattern(index, event.target.value) }}
               />
-              <LinkButton disabled={disabled} onClick={() => removePattern(index)}>
+              <LinkButton disabled={disabled} onClick={() => { removePattern(index) }}>
                 {t('removeRow')}
               </LinkButton>
             </div>
@@ -250,13 +250,13 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
                 ...(actionsDisabled ? disabledActionStyle : {}),
               }}
               disabled={actionsDisabled}
-              onMouseEnter={() => setDiscardHovered(true)}
-              onMouseLeave={() => setDiscardHovered(false)}
+              onMouseEnter={() => { setDiscardHovered(true) }}
+              onMouseLeave={() => { setDiscardHovered(false) }}
               onClick={discard}
             >
               {t('discard')}
             </button>
-            <button type="button" style={{ ...saveStyle, ...(actionsDisabled ? disabledActionStyle : {}) }} disabled={actionsDisabled} onClick={save}>
+            <button type="button" style={{ ...saveStyle, ...(actionsDisabled ? disabledActionStyle : {}) }} disabled={actionsDisabled} onClick={() => { void save() }}>
               {snapshot.saving ? t('saving') : t('save')}
             </button>
           </div>

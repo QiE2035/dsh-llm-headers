@@ -50,7 +50,7 @@ export class LlmHeadersController {
     failed: false,
     conflict: false,
     revision: undefined,
-    save: (next) => this.save(next),
+    save: next => this.save(next),
     refresh: () => this.load(),
     reset: () => this.reset(),
   }
@@ -103,18 +103,7 @@ export class LlmHeadersController {
     try {
       const response = await saveSection(next, this.snapshot.revision)
       if (!response.ok) {
-        const conflict = response.error.code === 'conflict'
-        this.publish({
-          saving: false,
-          failed: true,
-          conflict,
-          value: this.snapshot.value,
-          revision: this.snapshot.revision,
-        })
-        // A conflict means the section moved under us: surface the current
-        // value so the user edits against fresh ground.
-        if (conflict) void this.load()
-        return false
+        return this.reject(response.error.code === 'conflict')
       }
       this.publish({
         saving: false,
@@ -141,16 +130,7 @@ export class LlmHeadersController {
     try {
       const response = await saveSection({ headers: {}, urlPatterns: [] }, this.snapshot.revision)
       if (!response.ok) {
-        const conflict = response.error.code === 'conflict'
-        this.publish({
-          saving: false,
-          failed: true,
-          conflict,
-          value: this.snapshot.value,
-          revision: this.snapshot.revision,
-        })
-        if (conflict) void this.load()
-        return false
+        return this.reject(response.error.code === 'conflict')
       }
       this.publish({ saving: false, failed: false, conflict: false })
       await this.load()
@@ -159,6 +139,24 @@ export class LlmHeadersController {
       this.publish({ saving: false, failed: true, conflict: false })
       return false
     }
+  }
+
+  /**
+   * Mark a refused write failed and, on a conflict, re-read the section that
+   * moved under us so the next edit starts from fresh ground.
+   * @param conflict - whether the refuse was a concurrency conflict.
+   * @returns `false` so callers return it as the write outcome.
+   */
+  private reject(conflict: boolean): false {
+    this.publish({
+      saving: false,
+      failed: true,
+      conflict,
+      value: this.snapshot.value,
+      revision: this.snapshot.revision,
+    })
+    if (conflict) void this.load()
+    return false
   }
 
   private publish(patch: Partial<CardSnapshot>): void {

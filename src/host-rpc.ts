@@ -67,8 +67,10 @@ export const NS = settingsNamespace('llm-headers')
  * descriptor also carries the resolved value, but `read()` already has that;
  * only the monotonic revision is needed here.
  */
-function revisionOf(settings: { describe(options?: { redactSecrets?: boolean }): Array<{ ns: string; revision: number }> }): number | undefined {
-  return settings.describe({ redactSecrets: true }).find((descriptor) => descriptor.ns === NS)?.revision
+function revisionOf(settings: {
+  describe(options?: { redactSecrets?: boolean }): Array<{ ns: string; revision: number }>
+}): number | undefined {
+  return settings.describe({ redactSecrets: true }).find(descriptor => descriptor.ns === NS)?.revision
 }
 
 /** A `set` payload narrowed from the wire: the section plus an optional expected revision. */
@@ -91,6 +93,7 @@ interface SetPayload {
 export function installHostRpc(ctx: Context, read: () => Config): void {
   ctx.inject(['connection', 'settings'], (sctx) => {
     const connection = sctx.connection
+    /* v8 ignore next -- all-or-nothing inject keeps missing services from reaching this guard; it stays for partial hosts. */
     if (connection === undefined) return
     const dispose = connection.rpc.handle(RPC_CHANNEL, async (endpoint, payload) => {
       if (endpoint === 'get') {

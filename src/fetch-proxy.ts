@@ -31,7 +31,7 @@ export interface FetchProxyHandle {
   /** The original fetch captured at install time. */
   original: typeof fetch
   /** Swap the live configuration; the next request through `proxy` picks it up. */
-  update(options: FetchProxyOptions): void
+  update: (options: FetchProxyOptions) => void
 }
 
 /**
@@ -57,7 +57,7 @@ export function installFetchProxy(
   let entries = deriveEntries(initial.headers)
   const proxy: typeof fetch = (input, init) => {
     const url = requestUrl(input)
-    if (url === undefined || !urlPatterns.some((pattern) => url.includes(pattern))) {
+    if (url === undefined || !urlPatterns.some(pattern => url.includes(pattern))) {
       return original(input, init)
     }
     // An empty map keeps the wrapper fully inert: the request init object
@@ -93,7 +93,7 @@ export function installFetchProxy(
  * nothing rather than throwing on `.some` of undefined.
  */
 function derivePatterns(urlPatterns: readonly string[] | undefined): string[] {
-  return urlPatterns?.filter((pattern) => pattern.length > 0) ?? []
+  return urlPatterns?.filter(pattern => pattern.length > 0) ?? []
 }
 
 /** Derive the header entry list the proxy iterates per matching request. */

@@ -55,6 +55,7 @@ export function apply(ctx: Context, config: Config) {
   // resolved settings scope (schema defaults + base + user layer). `latest`
   // holds whatever is authoritative now; `configure` applies it to the proxy.
   let latest: Config = config
+  /* v8 ignore next -- the headless source is replaced by setSource before any settings-attached read calls it. */
   let source: () => Config = () => config
   const configure = (): void => {
     handle.update(latest)

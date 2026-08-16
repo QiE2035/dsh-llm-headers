@@ -9,7 +9,7 @@
 import type { ServerConfig } from './controller.ts'
 
 /** One editable header row in the draft. */
-export interface HeaderRow {
+interface HeaderRow {
   name: string
   value: string
 }
@@ -36,8 +36,8 @@ export function draftOf(server: ServerConfig | undefined): Draft {
 export function buildSection(draft: Draft): ServerConfig {
   return {
     headers: Object.fromEntries(
-      draft.headers.filter((row) => row.name.length > 0).map((row) => [row.name, row.value]),
+      draft.headers.filter(row => row.name.length > 0).map(row => [row.name, row.value]),
     ),
-    urlPatterns: draft.urlPatterns.filter((value) => value.length > 0),
+    urlPatterns: draft.urlPatterns.filter(value => value.length > 0),
   }
 }
