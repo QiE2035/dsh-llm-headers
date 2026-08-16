@@ -19,7 +19,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { settingsNamespace } from '@deepseek-ai/dsh-settings'
+import { SettingsConflictError, settingsNamespace } from '@deepseek-ai/dsh-settings'
 import type { Config } from './index.ts'
 
 /** Wire-shaped RPC error the Connection handler must surface. */
@@ -58,14 +58,32 @@ declare module '@deepseek-ai/cordis' {
 
 /** The channel path this plugin owns. */
 export const RPC_CHANNEL = '/llm-headers'
-/** The namespace the channel reads and writes. */
-const NS = settingsNamespace('llm-headers')
+/** The namespace the channel reads and writes; single source for the Host side. */
+export const NS = settingsNamespace('llm-headers')
+
+/**
+ * Read the namespace's current raw-section revision from the settings service,
+ * so the browser can send it back as `expectedRevision` on the next write. The
+ * descriptor also carries the resolved value, but `read()` already has that;
+ * only the monotonic revision is needed here.
+ */
+function revisionOf(settings: { describe(options?: { redactSecrets?: boolean }): Array<{ ns: string; revision: number }> }): number | undefined {
+  return settings.describe({ redactSecrets: true }).find((descriptor) => descriptor.ns === NS)?.revision
+}
+
+/** A `set` payload narrowed from the wire: the section plus an optional expected revision. */
+interface SetPayload {
+  section?: unknown
+  expectedRevision?: unknown
+}
 
 /**
  * Register the plugin's own RPC channel, if the `connection` service is
- * mounted. The channel serves `get` (read the resolved section) and `set`
- * (wholesale-replace the user layer) against the settings provider, so the
- * browser card edits the same document the fetch wrapper watches.
+ * mounted. The channel serves `get` (read the resolved section and its
+ * revision) and `set` (wholesale-replace the user layer, with the caller's
+ * last-read revision as an optimistic-concurrency guard) against the settings
+ * provider, so the browser card edits the same document the fetch wrapper
+ * watches.
  * @param ctx - the plugin's apply context.
  * @param read - current resolved section (schema defaults + base + user).
  * @returns nothing; the channel lives and dies with the caller fiber.
@@ -76,17 +94,20 @@ export function installHostRpc(ctx: Context, read: () => Config): void {
     if (connection === undefined) return
     const dispose = connection.rpc.handle(RPC_CHANNEL, async (endpoint, payload) => {
       if (endpoint === 'get') {
-        return ok({ value: read() })
+        return ok({ value: read(), revision: revisionOf(sctx.settings) })
       }
       if (endpoint === 'set') {
-        const section = (payload as { section?: unknown } | null)?.section
+        const { section, expectedRevision } = (payload as SetPayload | null) ?? {}
         if (!isSection(section)) {
           return err('bad-request', 'set payload must be a section object', {})
         }
         try {
-          await sctx.settings.replace(NS, section)
-          return ok({ value: read() })
+          await sctx.settings.replace(NS, section, typeof expectedRevision === 'number' ? expectedRevision : undefined)
+          return ok({ value: read(), revision: revisionOf(sctx.settings) })
         } catch (error: unknown) {
+          if (error instanceof SettingsConflictError) {
+            return err('conflict', error.message, { expected: error.expected, actual: error.actual })
+          }
           return err('settings-rejected', error instanceof Error ? error.message : String(error), {})
         }
       }

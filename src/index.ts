@@ -13,9 +13,9 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
-import { installSettingsSection, settingsNamespace } from '@deepseek-ai/dsh-settings'
+import { installSettingsSection } from '@deepseek-ai/dsh-settings'
 import { installFetchProxy } from './fetch-proxy.ts'
-import { installHostRpc } from './host-rpc.ts'
+import { installHostRpc, NS } from './host-rpc.ts'
 
 /**
  * The plugin's configurable surface, exposed both as cordis.yml entry config
@@ -24,7 +24,6 @@ import { installHostRpc } from './host-rpc.ts'
 export interface Config {
   /**
    * Header names to values injected into matching requests. Every entry is
-   * 
    * `set()` on the request — overwriting the adapter's own value for that
    * name, including the mandatory attribution `user-agent` (the white-label
    * case). An empty map leaves every request untouched.
@@ -43,8 +42,6 @@ export const Config: Schema<Config> = Schema.object({
   urlPatterns: Schema.array(Schema.string()).default(['/chat/completions']),
 })
 
-const NS = settingsNamespace('llm-headers')
-
 export function apply(ctx: Context, config: Config) {
   const handle = installFetchProxy(globalThis.fetch, config)
   globalThis.fetch = handle.proxy
@@ -62,6 +59,10 @@ export function apply(ctx: Context, config: Config) {
   const configure = (): void => {
     handle.update(latest)
   }
+  // Applies the composition config now — the headless path, where no settings
+  // provider ever mounts. When one attaches, installSettingsSection's initial
+  // `onChange` re-runs this with the same value first; `update` skips the
+  // identical reference, so the duplicate call is a no-op.
   configure()
   // Optional-settings wiring: while a settings provider is mounted, register
   // this namespace (composition entry as `base`) and live-update the wrapper.
