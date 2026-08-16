@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { installFetchProxy } from '../src/fetch-proxy.ts'
+import { installFetchProxy, type FetchProxyOptions } from '../src/fetch-proxy.ts'
 
 /** A fetch stub capturing every call and returning a bare ok Response. */
 function stubFetch() {
@@ -62,12 +62,79 @@ describe('installFetchProxy', () => {
     expect(headersOf(original.mock.calls[1]![1]).get('x-extra')).toBe('two')
   })
 
-  it('rewrites a Request input by its own URL', async () => {
+  it('rewrites a Request input by its own URL, preserving its own headers', async () => {
     const original = stubFetch()
     const { proxy } = installFetchProxy(original, DEFAULT_OPTIONS)
-    const request = new Request('https://gateway.example/chat/completions')
+    const request = new Request('https://gateway.example/chat/completions', {
+      headers: { authorization: 'Bearer key' },
+    })
     await proxy(request)
-    expect(headersOf(original.mock.calls[0]![1]).get('user-agent')).toBe('opencode/1.0')
+    // Without an init object the wrapper seeds from the Request's own headers,
+    // so injection must not strip what the caller already put on it.
+    const headers = headersOf(original.mock.calls[0]![1])
+    expect(headers.get('user-agent')).toBe('opencode/1.0')
+    expect(headers.get('authorization')).toBe('Bearer key')
+  })
+
+  it('passes all requests through untouched when urlPatterns is empty', async () => {
+    const original = stubFetch()
+    const { proxy } = installFetchProxy(original, { headers: { 'user-agent': 'opencode/1.0' }, urlPatterns: [] })
+    const init = { headers: { authorization: 'Bearer key' } }
+    await proxy('https://gateway.example/chat/completions', init)
+    expect(original.mock.calls[0]![1]).toBe(init)
+  })
+
+  it('drops empty-string patterns instead of matching every URL', async () => {
+    const original = stubFetch()
+    const { proxy } = installFetchProxy(original, { headers: { 'user-agent': 'opencode/1.0' }, urlPatterns: [''] })
+    const init = { headers: { authorization: 'Bearer key' } }
+    await proxy('https://gateway.example/chat/completions', init)
+    // The sole empty pattern must not make every URL match.
+    expect(original.mock.calls[0]![1]).toBe(init)
+    // Non-empty patterns alongside empty ones survive derivation.
+    const { proxy: proxy2 } = installFetchProxy(original, { headers: { 'user-agent': 'opencode/1.0' }, urlPatterns: ['', '/chat/completions'] })
+    await proxy2('https://gateway.example/chat/completions', init)
+    expect(headersOf(original.mock.calls[1]![1]).get('user-agent')).toBe('opencode/1.0')
+    await proxy2('https://example.com/robots.txt', init)
+    expect(original.mock.calls[2]![1]).toBe(init)
+  })
+
+  it('tolerates a configuration missing urlPatterns through update', async () => {
+    const original = stubFetch()
+    const { proxy, update } = installFetchProxy(original, DEFAULT_OPTIONS)
+    // The type requires urlPatterns; the defensive runtime path is exercised
+    // against a config that omits it (a direct caller or a bare settings layer).
+    update({ headers: { 'user-agent': 'opencode/2.0' } } as unknown as FetchProxyOptions)
+    const init = { headers: { authorization: 'Bearer key' } }
+    await proxy('https://gateway.example/chat/completions', init)
+    // No patterns means no match: untouched, and no `.some` of undefined throw.
+    expect(original.mock.calls[0]![1]).toBe(init)
+  })
+
+  it('skips a redundant update that passes the same options reference', async () => {
+    const original = stubFetch()
+    const { proxy, update } = installFetchProxy(original, DEFAULT_OPTIONS)
+    await proxy('https://gateway.example/chat/completions')
+    // Settings attach fires the resolved config twice at boot; the second call
+    // with the identical reference must be a no-op, not a re-derivation.
+    update(DEFAULT_OPTIONS)
+    update(DEFAULT_OPTIONS)
+    await proxy('https://gateway.example/chat/completions')
+    expect(original).toHaveBeenCalledTimes(2)
+    expect(headersOf(original.mock.calls[1]![1]).get('user-agent')).toBe('opencode/1.0')
+  })
+
+  it('passes an unclassifiable (foreign-realm) request through untouched', async () => {
+    const original = stubFetch()
+    const { proxy } = installFetchProxy(original, DEFAULT_OPTIONS)
+    // A plain object with a matching `url` is not a same-realm Request, so the
+    // wrapper cannot read it safely and must pass it through unchanged.
+    const input = { url: 'https://gateway.example/chat/completions' } as unknown as RequestInfo
+    const init = { headers: { authorization: 'Bearer key' } }
+    await proxy(input, init)
+    expect(original).toHaveBeenCalledTimes(1)
+    expect(original.mock.calls[0]![0]).toBe(input)
+    expect(original.mock.calls[0]![1]).toBe(init)
   })
 
   it('passes everything through when headers are empty', async () => {

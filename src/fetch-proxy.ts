@@ -38,6 +38,11 @@ export interface FetchProxyHandle {
  * Install a fetch wrapper that injects `options.headers` into every request
  * whose URL contains one of `options.urlPatterns`. Requests that do not match
  * (or that cannot be classified) pass through completely untouched.
+ *
+ * The per-request matcher state (`urlPatterns`, `headers` entries) is derived
+ * once per configuration and swapped by `update`, so a matching request pays
+ * no allocation for either; empty patterns are dropped at derivation time, so
+ * a stray `''` cannot accidentally match every URL.
  * @param original - the fetch to delegate to, usually `globalThis.fetch` at install time.
  * @param initial - the starting configuration.
  * @returns the proxy, the captured original, and the live updater.
@@ -47,16 +52,22 @@ export function installFetchProxy(
   initial: FetchProxyOptions,
 ): FetchProxyHandle {
   let options: FetchProxyOptions = initial
+  // Derived matcher state; rebuilt only by `update` (or the initial `initial`).
+  let urlPatterns = derivePatterns(initial.urlPatterns)
+  let entries = deriveEntries(initial.headers)
   const proxy: typeof fetch = (input, init) => {
     const url = requestUrl(input)
-    if (url === undefined || !options.urlPatterns.some((pattern) => url.includes(pattern))) {
+    if (url === undefined || !urlPatterns.some((pattern) => url.includes(pattern))) {
       return original(input, init)
     }
-    const entries = Object.entries(options.headers)
     // An empty map keeps the wrapper fully inert: the request init object
     // (identity included) passes through unchanged.
     if (entries.length === 0) return original(input, init)
-    const headers = new Headers(init?.headers)
+    // Seed from the caller's headers: the init object when one is present
+    // (native semantics: init.headers replaces a Request's own), else the
+    // Request's own headers so injecting never strips them.
+    const source = input instanceof Request && init?.headers === undefined ? input.headers : init?.headers
+    const headers = new Headers(source)
     for (const [name, value] of entries) {
       headers.set(name, value)
     }
@@ -66,9 +77,28 @@ export function installFetchProxy(
     proxy,
     original,
     update(next) {
+      // A settings attach fires the same configuration twice at boot; skipping
+      // the identical reference keeps that duplicate call a no-op.
+      if (next === options) return
       options = next
+      urlPatterns = derivePatterns(next.urlPatterns)
+      entries = deriveEntries(next.headers)
     },
   }
+}
+
+/**
+ * Derive the matcher patterns: non-empty substrings only. A config that omits
+ * `urlPatterns` (a direct call, or a settings layer without the field) matches
+ * nothing rather than throwing on `.some` of undefined.
+ */
+function derivePatterns(urlPatterns: readonly string[] | undefined): string[] {
+  return urlPatterns?.filter((pattern) => pattern.length > 0) ?? []
+}
+
+/** Derive the header entry list the proxy iterates per matching request. */
+function deriveEntries(headers: Readonly<Record<string, string>> | undefined): [string, string][] {
+  return Object.entries(headers ?? {})
 }
 
 /** Extract the request URL as a string, or undefined for a request we cannot classify. */
