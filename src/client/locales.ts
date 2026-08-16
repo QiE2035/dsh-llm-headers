@@ -19,9 +19,11 @@ export interface LlmHeadersLocale {
   removeRow: string
   save: string
   discard: string
+  reset: string
   dirtyHint: string
   saving: string
   saveFailed: string
+  saveConflict: string
   unavailable: string
 }
 
@@ -40,9 +42,11 @@ export const zh: LlmHeadersLocale = {
   removeRow: '删除',
   save: '保存',
   discard: '放弃',
+  reset: '恢复默认',
   dirtyHint: '有未保存的修改',
   saving: '保存中…',
   saveFailed: '保存被拒绝，请重试',
+  saveConflict: '配置已被其他来源修改，已刷新显示，请重新保存',
   unavailable: '该命名空间当前不可用',
 }
 
@@ -61,8 +65,10 @@ export const en: LlmHeadersLocale = {
   removeRow: 'Remove',
   save: 'Save',
   discard: 'Discard',
+  reset: 'Reset to defaults',
   dirtyHint: 'Unsaved changes',
   saving: 'Saving…',
   saveFailed: 'Save rejected, try again',
+  saveConflict: 'Config changed elsewhere; it was refreshed — please save again',
   unavailable: 'This namespace is not available',
 }

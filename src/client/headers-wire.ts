@@ -23,6 +23,16 @@ export interface HeadersSection {
   urlPatterns: string[]
 }
 
+/**
+ * One `get`/`set` success value: the resolved section plus the raw-section
+ * revision the Host read it at. `revision` may be absent from an older Host
+ * that predates optimistic concurrency — the caller simply stops guarding.
+ */
+export interface HeadersRead {
+  value: HeadersSection
+  revision?: number
+}
+
 /** Response envelope for one unary RPC call. */
 interface ServerResponse {
   type: 'server-response'
@@ -56,12 +66,19 @@ export async function callHeadersRpc(endpoint: string, payload: unknown): Promis
   return envelope.result
 }
 
-/** Read the resolved section from the Host. */
-export async function loadSection(): Promise<WireResult<{ value: HeadersSection }>> {
-  return callHeadersRpc('get', {}) as Promise<WireResult<{ value: HeadersSection }>>
+/** Read the resolved section and its revision from the Host. */
+export async function loadSection(): Promise<WireResult<HeadersRead>> {
+  return callHeadersRpc('get', {}) as Promise<WireResult<HeadersRead>>
 }
 
-/** Wholesale-replace the user section on the Host. */
-export async function saveSection(section: HeadersSection): Promise<WireResult<{ value: HeadersSection }>> {
-  return callHeadersRpc('set', { section }) as Promise<WireResult<{ value: HeadersSection }>>
+/**
+ * Wholesale-replace the user section on the Host, optionally guarded by the
+ * revision the caller last read; a section that moved past it is refused as a
+ * `conflict` error instead of being silently overwritten.
+ */
+export async function saveSection(section: HeadersSection, expectedRevision?: number): Promise<WireResult<HeadersRead>> {
+  return callHeadersRpc('set', {
+    section,
+    ...(expectedRevision === undefined ? {} : { expectedRevision }),
+  }) as Promise<WireResult<HeadersRead>>
 }

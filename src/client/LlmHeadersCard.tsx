@@ -6,33 +6,14 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
 import type { CardSnapshot, ServerConfig } from './controller.ts'
+import { buildSection, draftOf, type Draft } from './draft.ts'
 import type { LlmHeadersLocale } from './locales.ts'
-
-/** One editable header row in the draft. */
-export interface HeaderRow {
-  name: string
-  value: string
-}
-
-/** The draft the user is editing; empty rows are dropped at save. */
-export interface Draft {
-  headers: HeaderRow[]
-  urlPatterns: string[]
-}
 
 export interface LlmHeadersCardProps {
   /** The card's locale copy: a translate function over the card's dictionary. */
   t: (key: keyof LlmHeadersLocale) => string
   /** The controller's snapshot hook, injected by the slot renderer under the hooks key. */
   useLlmHeadersCard: (selector: (state: CardSnapshot) => unknown) => unknown
-}
-
-/** Seed a draft from a server section. */
-export function draftOf(server: ServerConfig | undefined): Draft {
-  return {
-    headers: Object.entries(server?.headers ?? {} as Record<string, string>).map(([name, value]) => ({ name, value })),
-    urlPatterns: [...(server?.urlPatterns ?? [])],
-  }
 }
 
 /** Hover tracker: lets inline styles reproduce a Host `:hover` rule. */
@@ -103,6 +84,14 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
     }
   }, [snapshot.value, dirty])
 
+  // A reopened card re-reads the server so external edits (settings.yaml hot
+  // reload, another client) surface instead of the card serving a stale value
+  // that a later save would silently overwrite. `refresh` is controller-bound
+  // and stable across snapshot replacements, so this fires on open changes only.
+  useEffect(() => {
+    if (open) void snapshot.refresh?.()
+  }, [open, snapshot.refresh])
+
   if (!snapshot.available) {
     return (
       <li style={cardChrome(false, false)}>
@@ -152,18 +141,18 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
   }
 
   const save = async () => {
-    const next: ServerConfig = {
-      headers: Object.fromEntries(
-        draft.headers.filter((row) => row.name.length > 0).map((row) => [row.name, row.value]),
-      ),
-      urlPatterns: draft.urlPatterns.filter((value) => value.length > 0),
-    }
+    const next: ServerConfig = buildSection(draft)
     const accepted = await snapshot.save(next)
     if (accepted) {
       lastValue.current = next
       setDraft(draftOf(next))
       setDirty(false)
     }
+  }
+
+  const reset = async () => {
+    const accepted = await snapshot.reset()
+    if (accepted) setDirty(false)
   }
 
   const discard = () => {
@@ -240,7 +229,19 @@ export function LlmHeadersCard({ t, useLlmHeadersCard }: LlmHeadersCardProps) {
           </button>
 
           <div style={footerStyle}>
-            {snapshot.failed && <p style={failedStyle} role="status">{t('saveFailed')}</p>}
+            {snapshot.failed && (
+              <p style={failedStyle} role="status">
+                {snapshot.conflict ? t('saveConflict') : t('saveFailed')}
+              </p>
+            )}
+            <button
+              type="button"
+              style={resetStyle}
+              disabled={disabled}
+              onClick={() => { void reset() }}
+            >
+              {t('reset')}
+            </button>
             <button
               type="button"
               style={{
@@ -456,6 +457,15 @@ const discardStyle: CSSProperties = {
 const discardHoverStyle: CSSProperties = {
   color: 'var(--dsw-alias-label-primary)',
   borderColor: 'var(--dsw-alias-label-dimmed)',
+}
+
+/** The reset affordance: an action-button-weight link, so it reads as less destructive than discard. */
+const resetStyle: CSSProperties = {
+  ...actionButtonStyle,
+  borderColor: 'transparent',
+  color: 'var(--dsw-alias-label-secondary)',
+  paddingRight: 6,
+  paddingLeft: 6,
 }
 
 const saveStyle: CSSProperties = {
